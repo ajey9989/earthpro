@@ -1,11 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import PlanetBackdrop from "../components/PlanetBackdrop";
 import { Field } from "../components/ui";
 import { api, login } from "../lib/api";
 
 export default function Login() {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [form, setForm] = useState({ email: "", password: "", full_name: "" });
+  // Local development only: pre-fill a sample account from the git-ignored .env.local.
+  const sample = import.meta.env.DEV ? import.meta.env : undefined;
+  const [form, setForm] = useState({
+    email: sample?.VITE_SAMPLE_EMAIL ?? "", password: sample?.VITE_SAMPLE_PASSWORD ?? "", full_name: "",
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -31,7 +36,8 @@ export default function Login() {
 
   return (
     <main className="shell !grid-cols-1 place-content-center justify-items-center p-6">
-      <form className="panel grid w-full max-w-sm gap-4" onSubmit={submit}>
+      <PlanetBackdrop />
+      <form className="panel relative z-10 grid w-full max-w-sm gap-4" onSubmit={submit}>
         <Link to="/" className="brand"><span className="brand-mark">▲</span>EarthSentinel</Link>
         {mode === "register" && <Field name="Full name"><input {...bind("full_name")} autoComplete="name" /></Field>}
         <Field name="Email"><input {...bind("email")} type="email" required autoComplete="email" /></Field>
