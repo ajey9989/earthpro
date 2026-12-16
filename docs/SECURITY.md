@@ -19,5 +19,8 @@ The landing page loads its planet model and textures from `api.getlayers.ai` (fr
 design concept) and the DRACO decoder from `gstatic.com`. **The licence of the planet assets is
 unknown.** Confirm it, or replace them, before publishing.
 
+The Earth-map globe textures (`frontend/public/textures`) are the NASA-derived example images
+from the `three-globe` library (MIT).
+
 ## If a database password is exposed
 Reset the role password in the Neon console and update `.env`.

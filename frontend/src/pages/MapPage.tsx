@@ -1,10 +1,13 @@
 import type * as GeoJSON from "geojson";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import MapView, { type Feature } from "../components/MapView";
 import { Field, Page, Panel, State } from "../components/ui";
 import { api } from "../lib/api";
+
+const GlobeView = lazy(() => import("../components/GlobeView"));
+const hasWebGL = () => Boolean(document.createElement("canvas").getContext("webgl2"));
 
 export default function MapPage() {
   const client = useQueryClient();
@@ -15,6 +18,7 @@ export default function MapPage() {
   const [name, setName] = useState("");
   const [geojson, setGeojson] = useState("");
   const [selected, setSelected] = useState("");
+  const [view, setView] = useState<"globe" | "map">(() => (hasWebGL() ? "globe" : "map"));
 
   const drawn = points.length >= 3 ? { type: "Polygon", coordinates: [[...points, points[0]]] } : null;
   const save = useMutation({
@@ -44,15 +48,29 @@ export default function MapPage() {
   }
 
   return (
-    <Page title="Earth map" hint="Draw a polygon or paste GeoJSON. The server validates rings, self-intersection and size before saving.">
+    <Page title="Earth map" hint="Explore regions on the globe, or switch to the map to draw a polygon. The server validates rings, self-intersection and size before saving."
+      actions={<div className="flex gap-2" role="group" aria-label="View">
+        {([["globe", "3D globe"], ["map", "2D map"]] as const).map(([key, name]) => (
+          <button key={key} className={`btn btn-sm ${view === key ? "btn-primary" : "btn-outline"}`} aria-pressed={view === key}
+            onClick={() => { setView(key); if (key === "globe") { setDrawing(false); setPoints([]); } }}>{name}</button>
+        ))}
+      </div>}>
       <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
-        <MapView features={features} fit={`${selected}:${list.length}`}
-          onClick={drawing ? (x, y) => setPoints((p) => [...p, [+x.toFixed(6), +y.toFixed(6)]]) : undefined} />
+        <div className="min-w-0">
+          {view === "globe" ? (
+            <Suspense fallback={<p className="muted">Loading globe…</p>}>
+              <GlobeView regions={list} selected={selected} onSelect={setSelected} />
+            </Suspense>
+          ) : (
+            <MapView features={features} fit={`${selected}:${list.length}`}
+              onClick={drawing ? (x, y) => setPoints((p) => [...p, [+x.toFixed(6), +y.toFixed(6)]]) : undefined} />
+          )}
+        </div>
         <div className="grid content-start gap-4">
           <Panel title="New region">
             <div className="grid gap-3">
               <div className="flex gap-2">
-                <button className="btn btn-outline btn-sm" onClick={() => { setDrawing(!drawing); setPoints([]); setGeojson(""); }}>
+                <button className="btn btn-outline btn-sm" onClick={() => { setDrawing(!drawing); setPoints([]); setGeojson(""); setView("map"); }}>
                   {drawing ? "Cancel drawing" : "Draw polygon"}
                 </button>
                 {drawing && <button className="btn btn-ghost btn-sm" onClick={() => setPoints((p) => p.slice(0, -1))}>Undo point</button>}

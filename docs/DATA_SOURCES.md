@@ -75,6 +75,8 @@ Generated from the adapter metadata.
 - Credentials: Manual export by an authorised user
 
 ## Status
+The 3D globe shows a night-lights image for orientation only; it is not analysis data.
+
 Used by investigations: HLS, POWER, Copernicus DEM, GBIF, OpenStreetMap. GPM is metadata only.
 Global Forest Watch (needs a key) and Wildlife Insights (manual CSV) have not been run against
 real services or exports. The satellite basemap in the UI is the EOX 2016 cloudless mosaic

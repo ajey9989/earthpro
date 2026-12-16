@@ -1,4 +1,4 @@
-// WebGL planet backdrop (three r0.143: WebGL1Renderer / outputEncoding API).
+// WebGL planet backdrop.
 // Decorative only: it does not display project data.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -137,7 +137,7 @@ export function mountPlanet(canvas) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let renderer;
   try {
-    renderer = new THREE.WebGL1Renderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   } catch {
     return () => {}; // no WebGL: the page stays readable on its CSS background
   }
@@ -146,7 +146,7 @@ export function mountPlanet(canvas) {
   let w = window.innerWidth, h = window.innerHeight;
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(w, h);
-  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap;
 
@@ -157,8 +157,8 @@ export function mountPlanet(canvas) {
   [LAYERS.TORUS_SCENE, LAYERS.BLOOM_SCENE, LAYERS.ENTIRE_SCENE].forEach((l) => camera.layers.enable(l));
   scene.add(camera);
 
-  const ambient = new THREE.AmbientLight(0xffffff, 1.8);
-  const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+  const ambient = new THREE.AmbientLight(0xffffff, 1.8 * Math.PI);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.8 * Math.PI);
   sun.position.set(0, 10, 2);
   ambient.layers.set(LAYERS.ENTIRE_SCENE);
   sun.layers.set(LAYERS.ENTIRE_SCENE);
@@ -195,18 +195,26 @@ export function mountPlanet(canvas) {
   };
 
   const size = () => new THREE.Vector2(w, h);
-  const torusComposer = new EffectComposer(renderer);
+  const dpr = window.devicePixelRatio;
+  const makeComposer = () => {
+    const composer = new EffectComposer(renderer,
+      new THREE.WebGLRenderTarget(w * dpr, h * dpr, { type: THREE.UnsignedByteType }));
+    composer.setPixelRatio(dpr);
+    composer.setSize(w, h);
+    return composer;
+  };
+  const torusComposer = makeComposer();
   torusComposer.renderToScreen = false;
   torusComposer.addPass(new RenderPass(scene, camera));
   torusComposer.addPass(new ShaderPass(GammaCorrectionShader));
   torusComposer.addPass(new UnrealBloomPass(size(), 0.22, 0.2, 0));
   torusComposer.addPass(new ShaderPass(CopyShader));
-  const bloomComposer = new EffectComposer(renderer);
+  const bloomComposer = makeComposer();
   bloomComposer.renderToScreen = false;
   bloomComposer.addPass(new RenderPass(scene, camera));
   bloomComposer.addPass(new UnrealBloomPass(size(), 0.5, 0.6, 0));
   bloomComposer.addPass(new ShaderPass(GammaCorrectionShader));
-  const finalComposer = new EffectComposer(renderer);
+  const finalComposer = makeComposer();
   finalComposer.addPass(new RenderPass(scene, camera));
   const finalPass = new ShaderPass(FinalPass);
   finalPass.uniforms.bloomTexture.value = bloomComposer.renderTarget1.texture;
@@ -470,7 +478,6 @@ export function mountPlanet(canvas) {
     planet.scale.setScalar(CONFIG.planetRadius / planet.geometry.boundingSphere.radius);
     const material = planet.material.clone();
     Object.assign(material, { metalness: 0, roughness: 1, envMapIntensity: 0 });
-    material.extensions = { derivatives: true };
     material.onBeforeCompile = (shader) => {
       const floats = {
         noiseScale: 30, speedX: 1.5, speedY: 2.0, speedZ: 2.5, rimPower: CONFIG.rimPower,
