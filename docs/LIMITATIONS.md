@@ -21,8 +21,8 @@
 - A run over about 1,000 ha took about 4 minutes, mostly reading imagery.
 
 ## Deployment
-- Both images build and the backend container starts; the full Compose stack, the Celery
-  profile and the CI workflow have **not been run locally**.
+- Both images build (locally and in CI) and the backend container starts; the full Compose
+  stack and the Celery profile have **not been run**.
 - Not deployed to any cloud host. The database can be Neon; the app itself runs where you start it.
 
 ## Assets
