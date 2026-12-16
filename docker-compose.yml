@@ -1,0 +1,75 @@
+# docker compose up                      -> web app at http://localhost:8080
+# docker compose --profile full up       -> also worker, scheduler, redis, minio
+x-backend: &backend
+  build: { context: ., dockerfile: infrastructure/backend.Dockerfile }
+  image: earthsentinel-backend
+  environment:
+    DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://earthsentinel:${POSTGRES_PASSWORD:-earthsentinel}@postgres:5432/earthsentinel}
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    TASK_MODE: ${TASK_MODE:-inline}
+    MONITOR_INTERVAL_SECONDS: ${MONITOR_INTERVAL_SECONDS:-86400}
+    S3_ENDPOINT: ${S3_ENDPOINT:-}
+    S3_ACCESS_KEY: ${MINIO_ROOT_USER:-}
+    S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-}
+    GFW_API_KEY: ${GFW_API_KEY:-}
+    ENABLE_LLM: ${ENABLE_LLM:-false}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: earthsentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-earthsentinel}
+      POSTGRES_DB: earthsentinel
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U earthsentinel"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    <<: *backend
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes: [artifacts:/srv/data/artifacts]
+    restart: unless-stopped
+
+  frontend:
+    build: { context: ., dockerfile: infrastructure/frontend.Dockerfile }
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [backend]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    profiles: [full]
+
+  minio:
+    image: minio/minio
+    profiles: [full]
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-earthsentinel}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-earthsentinel-local}
+    volumes: [miniodata:/data]
+
+  worker:
+    <<: *backend
+    profiles: [full]
+    command: celery -A app.tasks.celery worker --loglevel=info --concurrency=2
+    depends_on: [redis, backend]
+    healthcheck: { disable: true }
+
+  scheduler:
+    <<: *backend
+    profiles: [full]
+    command: celery -A app.tasks.celery beat --loglevel=info --schedule=/tmp/beat
+    depends_on: [redis, backend]
+    healthcheck: { disable: true }
+
+volumes:
+  pgdata:
+  artifacts:
+  miniodata:
