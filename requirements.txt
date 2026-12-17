@@ -1,3 +1,4 @@
+certifi
 fastapi>=0.135
 uvicorn[standard]==0.34.*
 pydantic==2.*

@@ -278,3 +278,28 @@ def test_listing_analysis_simulation_and_catalogue(client, monkeypatch):
     off = client.patch(f"{API}/monitoring/rules/{rule['id']}", headers=headers,
                        json={"active": False})
     assert off.json()["active"] is False
+
+
+def test_serverless_mode_runs_in_request_and_expires_abandoned_runs(client, monkeypatch):
+    from app.models import Investigation
+    from app.routers import investigations as routes
+
+    ran = []
+    monkeypatch.undo()  # use the real dispatcher
+    monkeypatch.setattr(tasks.settings, "task_mode", "request")
+    monkeypatch.setitem(tasks.HANDLERS, "investigation", ran.append)
+    headers, _ = signup(client)
+    region = make_region(client, headers)
+    inv = client.post(f"{API}/investigations", headers=headers, json={
+        "region_id": region["id"], "start": "2024-01-01", "end": "2024-02-01"}).json()
+    client.post(f"{API}/investigations/{inv['id']}/start", headers=headers)
+    assert ran == [inv["id"]]  # ran before the response was returned
+
+    monkeypatch.setattr(routes.get_settings(), "task_mode", "request")
+    with SessionLocal() as db:
+        row = db.get(Investigation, uuid.UUID(inv["id"]))
+        row.status = "running"
+        row.timeline = [{"agent": "x", "message": "x", "at": "2020-01-01T00:00:00+00:00"}]
+        db.commit()
+    seen = client.get(f"{API}/investigations/{inv['id']}", headers=headers).json()
+    assert seen["status"] == "failed" and "time limit" in seen["error"]

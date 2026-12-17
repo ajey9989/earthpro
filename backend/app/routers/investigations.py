@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from .. import models as m
 from .. import schemas as s
 from .. import tasks
+from ..config import get_settings
 from ..db import SessionLocal, get_db
 from ..security import current_user, require, user_from_token, writer
 from ..services.investigations import build_request
@@ -17,6 +19,18 @@ from ..util import audit, owned, paginate, row_dict, to_geojson
 router = APIRouter(tags=["investigations"])
 REVIEWERS = ("reviewer",)
 HEAVY = ("layers", "series", "timeline")
+HOSTING_LIMIT_SECONDS = 310
+
+
+def expire_if_abandoned(db: Session, inv: m.Investigation) -> None:
+    """A serverless function killed at its time limit cannot record its own failure."""
+    if get_settings().task_mode != "request" or inv.status != "running" or not inv.timeline:
+        return
+    last = datetime.fromisoformat(inv.timeline[-1]["at"])
+    if (m.now() - last).total_seconds() > HOSTING_LIMIT_SECONDS:
+        inv.status, inv.finished_at = "failed", m.now()
+        inv.error = "Exceeded the hosting time limit; try a smaller region or fewer years."
+        db.commit()
 
 
 def get_investigation(db, investigation_id, user):
@@ -77,6 +91,7 @@ def index(status: str | None = None, region_id: uuid.UUID | None = None,
 def read(investigation_id: uuid.UUID, user: m.User = Depends(current_user),
          db: Session = Depends(get_db)):
     inv = get_investigation(db, investigation_id, user)
+    expire_if_abandoned(db, inv)
     region = db.get(m.Region, inv.region_id)
     report = db.scalar(select(m.Report).where(m.Report.investigation_id == inv.id))
     runs = db.scalars(select(m.AgentRunRow).where(m.AgentRunRow.investigation_id == inv.id)

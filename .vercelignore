@@ -1,0 +1,15 @@
+# Never upload local secrets
+.env
+.env.*
+frontend/.env.local
+# Not needed to build or run; pyproject.toml would take priority over requirements.txt
+pyproject.toml
+requirements-dev.txt
+tests
+docs
+data
+infrastructure
+docker-compose.yml
+**/node_modules
+**/dist
+**/__pycache__

@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 14
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
-    task_mode: str = "inline"  # inline (threads in the API process) | celery
+    task_mode: str = "inline"  # inline (threads) | celery | request (serverless hosting)
     default_role: str = "researcher"
     max_region_km2: float = 2500.0
     s3_endpoint: str = ""  # empty = store artifacts on local disk

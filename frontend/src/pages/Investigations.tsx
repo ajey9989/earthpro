@@ -15,7 +15,10 @@ export default function Investigations() {
   const create = useMutation({
     mutationFn: async () => {
       const inv = await api("/investigations", { method: "POST", body: form });
-      await api(`/investigations/${inv.id}/start`, { method: "POST" });
+      // On serverless hosting this request stays open for the whole run; do not wait for it.
+      const started = api(`/investigations/${inv.id}/start`, { method: "POST" });
+      started.catch(() => {}); // failures show up as the investigation status
+      await Promise.race([started, new Promise((resolve) => setTimeout(resolve, 1500))]);
       return inv;
     },
     onSuccess: (inv) => navigate(`/app/investigations/${inv.id}`),

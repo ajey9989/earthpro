@@ -43,7 +43,7 @@ export default function InvestigationDetail() {
   const [live, setLive] = useState<any[]>([]);
   const inv = useQuery({
     queryKey: ["investigation", id], queryFn: () => api(`/investigations/${id}`),
-    refetchInterval: (q) => (ACTIVE.includes((q.state.data as any)?.status) ? 4000 : false),
+    refetchInterval: (q) => ([...ACTIVE, "created"].includes((q.state.data as any)?.status) ? 4000 : false),
   });
   const status = inv.data?.status;
   const done = status === "completed";
@@ -67,6 +67,8 @@ export default function InvestigationDetail() {
 
   const act = useMutation({
     mutationFn: (path: string) => api(`/investigations/${id}/${path}`, { method: "POST" }),
+    // Refresh shortly after sending: a run request may not answer until the run ends.
+    onMutate: () => void setTimeout(() => client.invalidateQueries({ queryKey: ["investigation", id] }), 1500),
     onSettled: () => client.invalidateQueries({ queryKey: ["investigation", id] }),
   });
   const [comment, setComment] = useState("");

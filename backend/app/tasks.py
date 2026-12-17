@@ -36,5 +36,7 @@ def monitor_task() -> int:
 def dispatch(kind: str, item_id: str) -> None:
     if settings.task_mode == "celery":
         run_task.delay(kind, item_id)
+    elif settings.task_mode == "request":  # serverless: work only continues while we respond
+        HANDLERS[kind](item_id)
     else:
         pool.submit(HANDLERS[kind], item_id)
