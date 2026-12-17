@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "cd frontend && npm ci",
-  "buildCommand": "cd frontend && npm run build",
+  "buildCommand": "mkdir -p syslib && cp -L /usr/lib64/libexpat.so.1 syslib/ && cd frontend && npm run build",
   "outputDirectory": "frontend/dist",
   "regions": ["sin1"],
   "functions": {
